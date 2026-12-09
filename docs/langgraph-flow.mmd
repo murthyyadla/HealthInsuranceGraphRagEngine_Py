@@ -1,0 +1,39 @@
+flowchart TD
+    START([START]) --> extract["<b>extract</b><br/>find conditions, procedures, years"]
+
+    extract -->|"names a procedure but no condition"| member_record["<b>member_record</b><br/>read conditions from health record (FHIR)"]
+    extract -->|"condition named, or nothing to ask about"| execute_neo4j["<b>execute_neo4j</b><br/>look up coverage rules in the graph"]
+    extract -->|"plan year doesn't exist"| END_([END])
+
+    member_record -->|"record has a match"| confirm_condition
+    member_record -->|"no match, or no record"| ask_condition
+    member_record -->|"health record can't be read"| execute_neo4j
+
+    subgraph HITL["HUMAN IN THE LOOP"]
+        confirm_condition["<b>confirm_condition</b><br/>Is it for this condition?"]
+        ask_condition["<b>ask_condition</b><br/>Which condition is it for?"]
+        member(["<b>Member</b><br/>replies within 15 minutes<br/>(paused flow saved in Postgres)"])
+        confirm_condition -.->|"pause"| member
+        member -.->|"reply resumes"| confirm_condition
+        ask_condition -.->|"pause"| member
+        member -.->|"reply resumes"| ask_condition
+        confirm_condition -->|"member says no"| ask_condition
+    end
+
+    confirm_condition -->|"yes, or names another condition"| execute_neo4j
+    ask_condition -->|"with the condition named, or without one"| execute_neo4j
+
+    execute_neo4j -->|"rules found"| synthesize_graph["<b>synthesize_graph</b><br/>write answer from graph rules"]
+    execute_neo4j -->|"nothing found, or Neo4j is down"| vector_fallback["<b>vector_fallback</b><br/>search the handbook (Chroma)"]
+    synthesize_graph -->|"answered"| END_
+    synthesize_graph -->|"rules don't fit the question"| vector_fallback
+    vector_fallback --> synthesize_vector["<b>synthesize_vector</b><br/>write answer from handbook"]
+    synthesize_vector -->|"answered"| END_
+
+    classDef step fill:#eef2ff,stroke:#4f46e5,color:#111827
+    classDef human fill:#fde68a,stroke:#b45309,color:#111827,stroke-width:2px
+    classDef terminal fill:#e5e7eb,stroke:#374151,color:#111827
+    class extract,member_record,execute_neo4j,synthesize_graph,vector_fallback,synthesize_vector step
+    class confirm_condition,ask_condition,member human
+    class START,END_ terminal
+    style HITL fill:#fffbeb,stroke:#b45309,color:#111827

@@ -1,0 +1,1 @@
+"""Member token (JWT) verification."""

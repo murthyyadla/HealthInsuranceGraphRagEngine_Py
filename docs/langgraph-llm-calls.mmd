@@ -1,0 +1,36 @@
+flowchart TD
+    START([START]) --> extract["<b>extract</b><br/>match question to graph vocabulary"]
+
+    extract -->|"procedure, no condition"| member_record["<b>member_record</b><br/>read health record (FHIR)"]
+    extract -->|"search"| execute_neo4j["<b>execute_neo4j</b><br/>fixed Cypher query"]
+    extract -->|"plan year doesn't exist"| END_([END])
+    member_record -->|"match"| confirm_condition["<b>confirm_condition</b><br/>pauses for member"]
+    member_record -->|"no match"| ask_condition["<b>ask_condition</b><br/>pauses for member"]
+    member_record -->|"can't be read"| execute_neo4j
+    confirm_condition -->|"no"| ask_condition
+    confirm_condition -->|"yes"| execute_neo4j
+    ask_condition --> execute_neo4j
+    execute_neo4j -->|"rules found"| synthesize_graph["<b>synthesize_graph</b><br/>answer from graph rules"]
+    execute_neo4j -->|"nothing found"| vector_fallback["<b>vector_fallback</b><br/>search handbook (Chroma)"]
+    synthesize_graph -->|"answered"| END_
+    synthesize_graph -->|"LLM says rules don't fit"| vector_fallback
+    vector_fallback --> synthesize_vector["<b>synthesize_vector</b><br/>answer from handbook"]
+    synthesize_vector --> END_
+
+    LLM1{{"<b>LLM call 1: extract_terms</b><br/>only if no known term matched"}}
+    LLM2{{"<b>LLM call 2: answer_from_graph</b><br/>writes answer, or says rules don't fit"}}
+    LLM3{{"<b>LLM call 3: answer_from_handbook</b><br/>writes answer"}}
+    EMB[/"<b>Embedding model</b><br/>turns question into a vector"/]
+    extract <-.-> LLM1
+    synthesize_graph <-.-> LLM2
+    synthesize_vector <-.-> LLM3
+    vector_fallback <-.-> EMB
+
+    classDef plain fill:#f3f4f6,stroke:#6b7280,color:#111827
+    classDef usesllm fill:#ddd6fe,stroke:#6d28d9,color:#111827,stroke-width:2px
+    classDef llm fill:#6d28d9,stroke:#4c1d95,color:#ffffff
+    classDef emb fill:#bae6fd,stroke:#0369a1,color:#111827
+    class START,END_,member_record,confirm_condition,ask_condition,execute_neo4j,vector_fallback plain
+    class extract,synthesize_graph,synthesize_vector usesllm
+    class LLM1,LLM2,LLM3 llm
+    class EMB emb

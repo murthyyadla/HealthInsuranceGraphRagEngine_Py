@@ -1,0 +1,277 @@
+# Python (FastAPI + LangGraph) port of the Java engine. The React UI and the source PDF are reused from the
+# Python project next to this one (../HealthInsurenceGraphRagEngine).
+services:
+  neo4j-db:
+    image: neo4j:5.10.0
+    container_name: myhealthinsure_neo4j_container
+    ports:
+      - "7474:7474" # Neo4j Browser
+      - "7687:7687" # Bolt
+    environment:
+      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD:-password}
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:7474 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Handbook vector index. Same Chroma version as the Python engine, so its ./database can be reused.
+  chroma:
+    image: chromadb/chroma:1.5.9
+    container_name: myhealthinsure_chroma_container
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./database:/data
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: myhealthinsure_postgres_container
+    environment:
+      - POSTGRES_DB=myhealthinsure
+      - POSTGRES_USER=${POSTGRES_USER:-myhealthinsure}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-myhealthinsure}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d myhealthinsure"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    container_name: myhealthinsure_jaeger_container
+    ports:
+      - "16686:16686"   # tracing UI
+      - "4318:4318"     # OTLP/HTTP
+
+  # --- Langfuse (LLM observability), UI http://localhost:3001 -------------------------------
+  # Follows Langfuse's self-hosting compose. The keys, passwords and secrets below are local
+  # development defaults: override them (e.g. in .env) anywhere else.
+  langfuse-worker:
+    image: docker.langfuse.com/langfuse/langfuse-worker:${LANGFUSE_IMAGE_TAG:-4}
+    container_name: myhealthinsure_langfuse_worker
+    restart: unless-stopped
+    depends_on: &langfuse-depends-on
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+    environment: &langfuse-env
+      NEXTAUTH_URL: http://localhost:3001
+      DATABASE_URL: postgresql://postgres:${LANGFUSE_DB_PASSWORD:-langfuse-local}@langfuse-postgres:5432/postgres
+      SALT: ${LANGFUSE_SALT:-myhealthinsure-local-salt}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      # Langfuse doesn't report usage to its makers.
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-clickhouse-local}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:-minio-local-secret}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:-minio-local-secret}
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:-redis-local}
+
+  langfuse-web:
+    image: docker.langfuse.com/langfuse/langfuse:${LANGFUSE_IMAGE_TAG:-4}
+    container_name: myhealthinsure_langfuse_web
+    restart: unless-stopped
+    depends_on: *langfuse-depends-on
+    ports:
+      - "3001:3000"   # Langfuse UI (3000 is the chat UI)
+    environment:
+      <<: *langfuse-env
+      # Listen on every interface: Docker sets HOSTNAME to the container id, and the healthcheck probes 127.0.0.1.
+      HOSTNAME: 0.0.0.0
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-myhealthinsure-local-nextauth}
+      # Created on first start: the project the API's traces go to, and a login for the UI.
+      LANGFUSE_INIT_ORG_ID: myhealthinsure
+      LANGFUSE_INIT_ORG_NAME: myHealthInsure
+      LANGFUSE_INIT_PROJECT_ID: coverage-engine
+      LANGFUSE_INIT_PROJECT_NAME: Coverage engine
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-myhealthinsure-local}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-myhealthinsure-local}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_ADMIN_EMAIL:-admin@myhealthinsure.local}
+      LANGFUSE_INIT_USER_NAME: Admin
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:-langfuse-local-admin}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/api/public/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  langfuse-postgres:
+    image: postgres:17-alpine
+    container_name: myhealthinsure_langfuse_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD:-langfuse-local}
+      POSTGRES_DB: postgres
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - langfuse-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3
+    container_name: myhealthinsure_langfuse_clickhouse
+    restart: unless-stopped
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-clickhouse-local}
+    volumes:
+      - langfuse-clickhouse-data:/var/lib/clickhouse
+      - langfuse-clickhouse-logs:/var/log/clickhouse-server
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 1s
+
+  langfuse-minio:
+    image: cgr.dev/chainguard/minio
+    container_name: myhealthinsure_langfuse_minio
+    restart: unless-stopped
+    entrypoint: sh
+    # Creates the 'langfuse' bucket before starting.
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_PASSWORD:-minio-local-secret}
+    volumes:
+      - langfuse-minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 1s
+      timeout: 5s
+      retries: 5
+      start_period: 1s
+
+  langfuse-redis:
+    image: redis:7
+    container_name: myhealthinsure_langfuse_redis
+    restart: unless-stopped
+    command: >
+      --requirepass ${LANGFUSE_REDIS_PASSWORD:-redis-local}
+      --maxmemory-policy noeviction
+    volumes:
+      - langfuse-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${LANGFUSE_REDIS_PASSWORD:-redis-local}", "ping"]
+      interval: 3s
+      timeout: 10s
+      retries: 10
+
+  # --- Local member-token issuer's public key (scripts/dev_jwt.py writes .dev-jwt/). Local testing only:
+  # set JWT_JWKS_URL=http://dev-jwks:8000/jwks.json in .env to trust it.
+  dev-jwks:
+    image: python:3.12-alpine
+    container_name: myhealthinsure_dev_jwks
+    command: python -m http.server 8000 --directory /srv
+    ports:
+      - "8090:8000"
+    volumes:
+      - ./.dev-jwt/jwks.json:/srv/jwks.json:ro
+
+  api:
+    build: .
+    container_name: myhealthinsure_py_container
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - NEO4J_URI=${NEO4J_URI:-bolt://neo4j-db:7687}
+      - NEO4J_USER=${NEO4J_USER:-neo4j}
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD:-password}
+      - CHROMA_URL=${CHROMA_URL:-http://chroma:8000}
+      - JWT_JWKS_URL=${JWT_JWKS_URL}
+      - JWT_ISSUER=${JWT_ISSUER:-}
+      - JWT_AUDIENCE=${JWT_AUDIENCE:-}
+      - HANDBOOK_PDF_PATH=/app/data/BenefitSummary.pdf
+      # Off when unset; the public HAPI test server is https://hapi.fhir.org/baseR4 (synthetic data only).
+      - FHIR_BASE_URL=${FHIR_BASE_URL:-}
+      # Flows paused for a member's reply survive restarts (LangGraph PostgresSaver).
+      - CONVERSATIONS_DATABASE_URL=${CONVERSATIONS_DATABASE_URL:-postgresql://postgres:5432/myhealthinsure}
+      - POSTGRES_USER=${POSTGRES_USER:-myhealthinsure}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-myhealthinsure}
+      # Traces to Jaeger (UI: http://localhost:16686).
+      - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=${TRACING_OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
+      # Traces to Langfuse too (UI: http://localhost:3001). Prompts and answers are captured for
+      # local testing with synthetic members; set LANGFUSE_CAPTURE_CONTENT=false to leave them out.
+      - LANGFUSE_OTLP_ENDPOINT=${LANGFUSE_OTLP_ENDPOINT:-http://langfuse-web:3000/api/public/otel/v1/traces}
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY:-pk-lf-myhealthinsure-local}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY:-sk-lf-myhealthinsure-local}
+      - LANGFUSE_CAPTURE_CONTENT=${LANGFUSE_CAPTURE_CONTENT:-true}
+      # Traces to LangSmith too, when LANGSMITH_OTLP_ENDPOINT and LANGSMITH_API_KEY are set (e.g. in .env).
+      # Content capture stays off unless LANGSMITH_CAPTURE_CONTENT=true: LangSmith is a hosted service.
+      - LANGSMITH_OTLP_ENDPOINT=${LANGSMITH_OTLP_ENDPOINT:-}
+      - LANGSMITH_API_KEY=${LANGSMITH_API_KEY:-}
+      - LANGSMITH_PROJECT=${LANGSMITH_PROJECT:-}
+      - LANGSMITH_CAPTURE_CONTENT=${LANGSMITH_CAPTURE_CONTENT:-false}
+    volumes:
+      - ../HealthInsurenceGraphRagEngine/data:/app/data:ro
+    depends_on:
+      neo4j-db:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+
+  react-ui:
+    build: ../HealthInsurenceGraphRagEngine/frontend
+    container_name: myhealthinsure_react_container
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+
+volumes:
+  neo4j_data:
+  neo4j_logs:
+  postgres-data:
+  langfuse-postgres-data:
+  langfuse-clickhouse-data:
+  langfuse-clickhouse-logs:
+  langfuse-minio-data:
+  langfuse-redis-data:

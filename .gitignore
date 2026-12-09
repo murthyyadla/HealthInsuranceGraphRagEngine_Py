@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.env
+database/
+.idea/
+.vscode/
+.DS_Store
+evals/results/
+myhealthinsure_architecture.txt
+myhealthinsure_langgraph_map.png
+.dev-jwt/
+evals/.token

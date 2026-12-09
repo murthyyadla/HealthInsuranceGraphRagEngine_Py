@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1380 1085" role="img" aria-label="LangGraph coverage flow: when a question names a procedure but no condition, the flow pauses in confirm_condition or ask_condition until the member replies, then searches the graph and falls back to the handbook." fill="none" color="#111827" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif">
+<rect width="1380" height="1085" fill="#ffffff"/><defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d97706"/></marker></defs>
+<g fill="currentColor">
+<rect x="585" y="238" width="775" height="362" rx="16" fill="#f59e0b" fill-opacity="0.07" stroke="#d97706" stroke-width="1.4"/>
+<text x="972" y="290" text-anchor="middle" font-size="14" font-weight="700">HUMAN IN THE LOOP</text>
+<rect x="270" y="15" width="120" height="38" rx="19" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.4"/>
+<text x="330" y="39" text-anchor="middle" font-size="14" font-weight="700">START</text>
+<rect x="270" y="1025" width="120" height="38" rx="19" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.4"/>
+<text x="330" y="1049" text-anchor="middle" font-size="14" font-weight="700">END</text>
+<rect x="200" y="90" width="260" height="70" rx="10" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-width="1.4"/>
+<text x="330.0" y="119" text-anchor="middle" font-size="16" font-weight="700" font-family="ui-monospace, Menlo, monospace">extract</text>
+<text x="330.0" y="141" text-anchor="middle" font-size="13">find conditions, procedures, years</text>
+<rect x="820" y="90" width="310" height="70" rx="10" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-width="1.4"/>
+<text x="975.0" y="119" text-anchor="middle" font-size="16" font-weight="700" font-family="ui-monospace, Menlo, monospace">member_record</text>
+<text x="975.0" y="141" text-anchor="middle" font-size="13">read conditions from health record (FHIR)</text>
+<rect x="610" y="310" width="250" height="70" rx="10" fill="#f59e0b" fill-opacity="0.22" stroke="#d97706" stroke-width="2"/>
+<text x="735.0" y="339" text-anchor="middle" font-size="16" font-weight="700" font-family="ui-monospace, Menlo, monospace">confirm_condition</text>
+<text x="735.0" y="361" text-anchor="middle" font-size="13">“Is it for this condition?”</text>
+<rect x="1080" y="310" width="250" height="70" rx="10" fill="#f59e0b" fill-opacity="0.22" stroke="#d97706" stroke-width="2"/>
+<text x="1205.0" y="339" text-anchor="middle" font-size="16" font-weight="700" font-family="ui-monospace, Menlo, monospace">ask_condition</text>
+<text x="1205.0" y="361" text-anchor="middle" font-size="13">“Which condition is it for?”</text>
+<rect x="820" y="470" width="310" height="70" rx="10" fill="#f59e0b" fill-opacity="0.22" stroke="#d97706" stroke-width="2"/>
+<text x="975.0" y="499" text-anchor="middle" font-size="16" font-weight="700" font-family="ui-monospace, Menlo, monospace">Member</text>
+<text x="975.0" y="521" text-anchor="middle" font-size="13">reads the question and replies</text>
+<rect x="200" y="625" width="260" height="70" rx="10" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-width="1.4"/>
+<text x="330.0" y="654" text-anchor="middle" font-size="16" font-weight="700" font-family="ui-monospace, Menlo, monospace">execute_neo4j</text>
+<text x="330.0" y="676" text-anchor="middle" font-size="13">look up coverage rules in the graph</text>
+<rect x="200" y="795" width="260" height="70" rx="10" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-width="1.4"/>
+<text x="330.0" y="824" text-anchor="middle" font-size="16" font-weight="700" font-family="ui-monospace, Menlo, monospace">synthesize_graph</text>
+<text x="330.0" y="846" text-anchor="middle" font-size="13">write answer from graph rules</text>
+<rect x="700" y="795" width="270" height="70" rx="10" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-width="1.4"/>
+<text x="835.0" y="824" text-anchor="middle" font-size="16" font-weight="700" font-family="ui-monospace, Menlo, monospace">vector_fallback</text>
+<text x="835.0" y="846" text-anchor="middle" font-size="13">search the handbook (Chroma)</text>
+<rect x="700" y="910" width="270" height="70" rx="10" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-width="1.4"/>
+<text x="835.0" y="939" text-anchor="middle" font-size="16" font-weight="700" font-family="ui-monospace, Menlo, monospace">synthesize_vector</text>
+<text x="835.0" y="961" text-anchor="middle" font-size="13">write answer from handbook</text>
+<polyline points="330,53 330,90" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<polyline points="270,160 270,625" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="262" y="400" text-anchor="end" font-size="13">condition named,</text>
+<text x="262" y="416" text-anchor="end" font-size="13">or nothing</text>
+<text x="262" y="432" text-anchor="end" font-size="13">to ask about</text>
+<polyline points="460,125 820,125" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="640" y="117" text-anchor="middle" font-size="13">names a procedure but no condition</text>
+<polyline points="200,125 110,125 110,1044 270,1044" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="118" y="560" text-anchor="start" font-size="13">plan year</text>
+<text x="118" y="576" text-anchor="start" font-size="13">doesn’t exist</text>
+<polyline points="870,160 870,205 350,205 350,625" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="610" y="198" text-anchor="middle" font-size="13">health record can’t be read</text>
+<polyline points="940,160 940,262 735,262 735,310" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="835" y="255" text-anchor="middle" font-size="13">record has a match</text>
+<polyline points="1010,160 1010,262 1205,262 1205,310" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="1110" y="255" text-anchor="middle" font-size="13">no match, or no record</text>
+<polyline points="860,345 1080,345" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="970" y="337" text-anchor="middle" font-size="13">member says “no”</text>
+<polyline points="610,345 430,345 430,625" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="438" y="400" text-anchor="start" font-size="13">“yes”, or names</text>
+<text x="438" y="416" text-anchor="start" font-size="13">another condition</text>
+<polyline points="1330,345 1345,345 1345,645 460,645" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="900" y="638" text-anchor="middle" font-size="13">with the condition named, or without one if they don’t know</text>
+<polyline points="690,380 690,520 820,520" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a2)"/>
+<text x="682" y="445" text-anchor="end" font-size="13">pause</text>
+<polyline points="820,488 765,488 765,380" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a2)"/>
+<text x="773" y="430" text-anchor="start" font-size="13">reply</text>
+<text x="773" y="446" text-anchor="start" font-size="13">resumes</text>
+<polyline points="1250,380 1250,520 1130,520" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a2)"/>
+<text x="1258" y="445" text-anchor="start" font-size="13">pause</text>
+<polyline points="1130,488 1175,488 1175,380" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a2)"/>
+<text x="1167" y="430" text-anchor="end" font-size="13">reply</text>
+<text x="1167" y="446" text-anchor="end" font-size="13">resumes</text>
+<text x="972" y="572" text-anchor="middle" font-size="13">While waiting, the flow is saved in Postgres for 15 minutes. A new question instead of a reply starts over.</text>
+<polyline points="330,695 330,795" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="340" y="750" text-anchor="start" font-size="13">rules found</text>
+<polyline points="460,677 835,677 835,795" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="650" y="694" text-anchor="middle" font-size="13">nothing found, or Neo4j is down</text>
+<polyline points="460,830 700,830" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="580" y="822" text-anchor="middle" font-size="13">rules don’t fit the question</text>
+<polyline points="330,865 330,1025" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="340" y="950" text-anchor="start" font-size="13">answered</text>
+<polyline points="835,865 835,910" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<polyline points="835,980 835,1044 390,1044" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a1)"/>
+<text x="620" y="1036" text-anchor="middle" font-size="13">answered</text>
+</g></svg>
