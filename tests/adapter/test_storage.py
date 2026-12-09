@@ -15,6 +15,7 @@ from myhealthinsure.adapter.vectorstore import metadata
 from myhealthinsure.adapter.vectorstore.chroma import ChromaApi, ChromaHandbookIndex
 from myhealthinsure.adapter.vectorstore.metadata import Chunk
 from myhealthinsure.adapter.vectorstore.retriever import VectorStoreHandbookRetriever
+from myhealthinsure.config import Settings
 from myhealthinsure.domain.errors import HandbookUnavailableError, MemberInputNeededError
 from myhealthinsure.domain.models import (
     AnswerAuditEntry,
@@ -168,6 +169,12 @@ def test_returns_the_top_k_passages_of_the_members_plan_ignoring_case():
 
     assert passages == ["MRI: 20% coinsurance", "Copay $250"]
     assert store.searches == [("knee MRI", 2, {"plan_key": {"$eq": "ppo-gold"}})]
+
+
+def test_enough_passages_are_read_by_default_to_include_one_ranked_third():
+    # Regression: "What is the family deductible?" was answered $9,800, the drug deductible. The passage
+    # with the overall one ($6,500) ranked third, and only two were read.
+    assert Settings.model_fields["retriever_k"].default > 3
 
 
 def test_an_unreadable_index_raises_handbook_unavailable():

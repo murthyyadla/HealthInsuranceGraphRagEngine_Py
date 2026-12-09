@@ -70,7 +70,9 @@ class Settings(BaseSettings):
     chroma_database: str = "default_database"
     chroma_collection: str = "langchain"
     chroma_timeout: Seconds = 10.0
-    retriever_k: int = 2
+    # Handbook passages per question. At 2, a similar amount could hide the right one: the family drug
+    # deductible ranked above the overall family deductible, which came third (2026-12-09).
+    retriever_k: int = 5
     handbook_pdf_path: str = "data/BenefitSummary.pdf"
     handbook_chunk_size_tokens: int = 150
     handbook_plan_id: str = PPO_GOLD

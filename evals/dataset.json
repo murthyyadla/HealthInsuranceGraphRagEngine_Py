@@ -50,6 +50,8 @@
      "facts": [["$3,250", "$3250"]]},
     {"id": "deductible-family", "question": "What is the family deductible?", "route": "HANDBOOK",
      "facts": [["$6,500", "$6500"]]},
+    {"id": "deductible-family-rx", "question": "What is the family deductible for prescription drugs?", "route": "HANDBOOK",
+     "facts": [["$9,800", "$9800"]]},
     {"id": "oop-limit", "question": "What is my out-of-pocket limit?", "route": "HANDBOOK",
      "facts": [["$9,200", "$9200"]]},
     {"id": "rx-deductible", "question": "Is there a separate deductible for prescription drugs?", "route": "HANDBOOK",
